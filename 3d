@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProDash SaaS - Ultra Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --dark-bg: #0a0a0a;
+            --radius: 16px;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #f8f9fa;
+            color: #333;
+            transition: 0.4s;
+            overflow-x: hidden;
+        }
+
+        body.dark { background: var(--dark-bg); color: #e0e0e0; }
+
+        /* HEADER FLUTUANTE */
+        header {
+            position: fixed;
+            top: 0; width: 100%;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* HERO SECTION COM THREE.JS */
+        #hero {
+            position: relative;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #050505 100%);
+            color: white;
+        }
+
+        #three-canvas-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+            text-align: center;
+        }
+
+        .hero-content h1 { font-size: 4rem; font-weight: 800; margin-bottom: 1rem; }
+        
+        .btn {
+            padding: 1rem 2rem;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            pointer-events: all;
+            transition: 0.3s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { transform: scale(1.05); box-shadow: 0 0 20px var(--primary); }
+
+        /* DASHBOARD DEMO SECTION */
+        .dashboard-preview {
+            padding: 5rem 5%;
+            position: relative;
+            z-index: 20;
+            background: inherit;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 2rem;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        body.dark .chart-container { background: #1a1a1a; }
+
+        #darkToggle { font-size: 1.5rem; cursor: pointer; color: var(--success); }
+    </style>
+</head>
+<body class="dark">
+
+    <header>
+        <div class="logo" style="font-weight: 900; font-size: 1.5rem;">PRO<span style="color:var(--success)">DASH</span></div>
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fas fa-sun" id="darkToggle"></i>
+            <button class="btn btn-primary" onclick="alert('Sistema de Login Ativado')">Entrar</button>
+        </div>
+    </header>
+
+    <section id="hero">
+        <div id="three-canvas-container"></div>
+        <div class="hero-content">
+            <h1>SaaS do Futuro</h1>
+            <p style="font-size: 1.3rem; margin-bottom: 2rem; opacity: 0.8;">Inteligência de dados com visualização em tempo real.</p>
+            <button class="btn btn-primary">Explorar Dashboard</button>
+        </div>
+    </section>
+
+    <section class="dashboard-preview">
+        <div class="chart-container">
+            <h2 style="margin-bottom: 1.5rem; text-align: center;">Performance Mensal (Live)</h2>
+            <canvas id="myChart"></canvas>
+        </div>
+    </section>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- CONFIGURAÇÃO THREE.JS ---
+        const container = document.getElementById('three-canvas-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        container.appendChild(renderer.domElement);
+
+        // Grupo para o gráfico
+        const chartGroup = new THREE.Group();
+        scene.add(chartGroup);
+
+        // Criando Fatias de Pizza 3D
+        const slices = [];
+        const colors = [0x4361ee, 0x4cc9f0, 0xf72585, 0x7209b7, 0x3f37c9];
+        
+        for(let i=0; i<5; i++) {
+            const geo = new THREE.CylinderGeometry(4, 4, 1, 32, 1, false, (i * Math.PI * 2)/5, (Math.PI * 2)/5 * 0.9);
+            const mat = new THREE.MeshStandardMaterial({ 
+                color: colors[i], 
+                metalness: 0.9, 
+                roughness: 0.1,
+                emissive: colors[i],
+                emissiveIntensity: 0.2
+            });
+            const slice = new THREE.Mesh(geo, mat);
+            slice.userData = { angle: (i * Math.PI * 2)/5 + 0.6 };
+            chartGroup.add(slice);
+            slices.push(slice);
+        }
+
+        // Luzes
+        const light = new THREE.PointLight(0xffffff, 200);
+        light.position.set(5, 5, 5);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+        camera.position.set(0, 5, 12);
+        camera.lookAt(0, 0, 0);
+
+        // INTERAÇÃO COM O MOUSE
+        let mouseX = 0, mouseY = 0;
+        window.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX / window.innerWidth) - 0.5;
+            mouseY = (e.clientY / window.innerHeight) - 0.5;
+        });
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            const t = time * 0.001;
+
+            // Animação das fatias
+            slices.forEach((s, i) => {
+                const pulse = Math.sin(t + i) * 0.5 + 0.5;
+                s.position.x = Math.cos(s.userData.angle) * pulse;
+                s.position.z = Math.sin(s.userData.angle) * pulse;
+                s.position.y = Math.sin(t * 2 + i) * 0.2;
+            });
+
+            // Reação ao Mouse (Parallax 3D)
+            chartGroup.rotation.x = mouseY * 0.5;
+            chartGroup.rotation.y += 0.005 + (mouseX * 0.1);
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Ajuste Redimensionamento
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+    </script>
+
+    <script>
+        // --- CHART.JS (O SEU GRÁFICO REAL) ---
+        const ctx = document.getElementById('myChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun'],
+                datasets: [{
+                    label: 'Crescimento SaaS (%)',
+                    data: [12, 19, 3, 5, 2, 30],
+                    borderColor: '#4361ee',
+                    backgroundColor: 'rgba(67, 97, 238, 0.2)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { color: document.body.classList.contains('dark') ? '#fff' : '#333' } } }
+            }
+        });
+
+        // Toggle Dark Mode
+        document.getElementById('darkToggle').addEventListener('click', () => {
+            document.body.classList.toggle('dark');
+            const icon = document.getElementById('darkToggle');
+            icon.classList.toggle('fa-moon');
+            icon.classList.toggle('fa-sun');
+        });
+    </script>
+</body>
+</html>
